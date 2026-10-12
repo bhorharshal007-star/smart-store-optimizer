@@ -1,0 +1,55 @@
+# Dependencies and generated builds
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+**/build/
+**/*.tsbuildinfo
+**/.venv/
+**/venv/
+**/.deps/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.test-runs/
+**/.mypy_cache/
+**/.ruff_cache/
+**/coverage/
+**/.coverage*
+**/htmlcov/
+
+# Credentials and local deployment state
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+**/.vercel/
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+
+# Local databases, backups and runtime output
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite-*
+**/*.sqlite3
+**/*.sqlite3-*
+**/*.dump
+**/*.sql.gz
+**/*.bak
+**/*.log
+**/*.pid
+.runtime/
+presentation-build/
+output/
+artifacts/
+playwright-report/
+test-results/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+.vercel
+backend/test-results.txt
