@@ -9,7 +9,7 @@ from decimal import Decimal
 import os
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 from sqlalchemy import select, update
@@ -185,19 +185,33 @@ def initialize_database(engine, session_factory) -> None:
                 session.add(AppSetting(key="demo_seed_v1", value="complete"))
 
 
-def create_app(database_url: str | None = None) -> FastAPI:
+def create_app(database_url: str | None = None, *, blob_store=None) -> FastAPI:
     """Create an independently testable app; each restart reconnects to the same DB."""
-    engine = build_engine(database_url)
-    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+    blob_mode = blob_store is not None or (
+        database_url is None and os.getenv("INVENTORY_STORAGE") == "vercel_blob"
+    )
+    if blob_mode and database_url is not None:
+        raise ValueError("Choose either a database URL or Blob snapshot storage")
+    if blob_mode:
+        from app.blob_transport import VercelBlobStore
+        blob_store = blob_store if blob_store is not None else VercelBlobStore.from_env()
+        engine = None
+        session_factory = None
+    else:
+        engine = build_engine(database_url)
+        session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        initialize_database(engine, session_factory)
+        if engine is not None:
+            initialize_database(engine, session_factory)
         yield
-        engine.dispose()
+        if engine is not None:
+            engine.dispose()
 
     api = FastAPI(title="Smart Store Optimizer API", version="1.0.0", lifespan=lifespan)
     api.state.engine = engine
+    api.state.storage = "vercel_blob" if blob_mode else "database"
     api.add_middleware(
         CORSMiddleware,
         allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(","),
@@ -206,8 +220,14 @@ def create_app(database_url: str | None = None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
 
-    def get_session():
-        with session_factory() as session:
+    if blob_mode:
+        from app.blob_inventory import BlobInventoryMiddleware
+        api.add_middleware(BlobInventoryMiddleware, store=blob_store,
+                           initialize=initialize_database)
+
+    def get_session(request: Request):
+        factory = session_factory if session_factory is not None else request.state.inventory_session_factory
+        with factory() as session:
             yield session
 
     DBSession = Annotated[Session, Depends(get_session)]

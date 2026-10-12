@@ -47,6 +47,7 @@ backend/data/**
 docs/**
 frontend/tests/**
 backend/tests/**
+backend/scripts/**
 presentation-build/**
 output/**
 artifacts/**

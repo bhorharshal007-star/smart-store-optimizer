@@ -63,6 +63,16 @@ def build_engine(database_url: str | URL | None = None) -> Engine:
                          hide_parameters=True)
 
 
+def build_snapshot_engine(path: Path) -> Engine:
+    """Open a request-local working copy; its private Blob remains durable storage."""
+    path = Path(path).resolve()
+    if not path.is_file():
+        raise ValueError("Snapshot working database must already exist")
+    return create_engine(URL.create("sqlite", database=path.as_posix()),
+                         connect_args={"check_same_thread": False, "timeout": 15},
+                         poolclass=NullPool)
+
+
 @contextmanager
 def initialization_transaction(engine: Engine):
     """Serialize cloud schema/seed/import work on the transaction's connection."""

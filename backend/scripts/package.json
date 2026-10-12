@@ -1,0 +1,7 @@
+{
+  "name": "smart-store-migration-tools",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test migrate-sqlite.test.mjs" },
+  "dependencies": { "pg": "8.23.1" }
+}

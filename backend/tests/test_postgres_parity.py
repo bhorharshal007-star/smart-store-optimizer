@@ -377,3 +377,52 @@ def test_postgres_migration_preserves_data_and_deleted_id_high_water(postgres_ur
         assert get_json(migrated, "/api/products") == before_products
         assert get_json(migrated, "/api/activity") == before_events
     assert sha256(source.read_bytes()).hexdigest() == source_hash
+
+
+def test_postgres_migration_failure_rolls_back_new_schema_and_rows(postgres_url, inventory_module, tmp_path, monkeypatch):
+    from sqlalchemy import inspect
+    from app.database import build_engine
+    from app.migrate_sqlite import import_sqlite
+
+    source = tmp_path / "rollback-source.db"
+    with monkeypatch.context() as environment:
+        environment.delenv("VERCEL", raising=False)
+        source_app = inventory_module.create_app(f"sqlite:///{source.as_posix()}")
+    with TestClient(source_app):
+        pass
+
+    def reject_sequence_restore(*args, **kwargs):
+        raise RuntimeError("test failure after row copy")
+
+    monkeypatch.setattr("app.migrate_sqlite.restore_sequence_high_water", reject_sequence_restore)
+    with pytest.raises(RuntimeError, match="test failure after row copy"):
+        import_sqlite(source, postgres_url)
+    engine = build_engine(postgres_url)
+    try:
+        with engine.connect() as connection:
+            assert inspect(connection).get_table_names() == []
+    finally:
+        engine.dispose()
+
+
+def test_postgres_migration_refuses_unrelated_materialized_view(postgres_url, inventory_module, tmp_path, monkeypatch):
+    from app.database import build_engine
+    from app.migrate_sqlite import MigrationError, import_sqlite
+
+    source = tmp_path / "view-source.db"
+    with monkeypatch.context() as environment:
+        environment.delenv("VERCEL", raising=False)
+        source_app = inventory_module.create_app(f"sqlite:///{source.as_posix()}")
+    with TestClient(source_app):
+        pass
+    engine = build_engine(postgres_url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("CREATE MATERIALIZED VIEW existing_report AS SELECT 42 AS saved_value"))
+        with pytest.raises(MigrationError, match="unrelated tables or views"):
+            import_sqlite(source, postgres_url)
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT saved_value FROM existing_report")) == 42
+            assert connection.scalar(text("SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema()")) == 0
+    finally:
+        engine.dispose()

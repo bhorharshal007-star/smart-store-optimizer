@@ -14,7 +14,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from sqlalchemy import inspect, select, text
+from sqlalchemy import JSON, inspect, select, text
 from sqlalchemy.engine import Connection, URL
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.dialects import postgresql
@@ -92,7 +92,10 @@ def ensure_empty_target(connection: Connection) -> None:
     """Reject existing app data and unrelated tables in the destination schema."""
     inspector = inspect(connection)
     existing = set(inspector.get_table_names())
-    if existing - set(TABLE_NAMES) or inspector.get_view_names():
+    views = inspector.get_view_names()
+    if connection.dialect.name == "postgresql":
+        views += inspector.get_materialized_view_names()
+    if existing - set(TABLE_NAMES) or views:
         raise MigrationError("Target schema contains unrelated tables or views; use an empty destination schema")
     for name in TABLE_NAMES:
         if name in existing:
@@ -125,7 +128,7 @@ def export_snapshot(snapshot: Snapshot) -> dict:
         schema[name] = {
             "columns": list(table.columns.keys()),
             "json_columns": [column.name for column in table.columns
-                             if isinstance(column.type, postgresql.JSON)],
+                             if isinstance(column.type, JSON)],
             "create_sql": str(CreateTable(table).compile(dialect=dialect)),
             "index_sql": [str(CreateIndex(index).compile(dialect=dialect))
                           for index in sorted(table.indexes, key=lambda item: item.name)],
@@ -196,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     except SQLAlchemyError as error:
         # Database exceptions may contain connection details; report only the type.
-        print(f"Import failed ({type(error).__name__}); check connectivity, database permissions and schema compatibility. No import was committed.", file=sys.stderr)
+        print(f"Import failed ({type(error).__name__}); check connectivity, database permissions and schema compatibility. Verify the target before retrying after a connection failure.", file=sys.stderr)
         return 1
 
 

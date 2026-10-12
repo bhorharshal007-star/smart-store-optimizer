@@ -1,6 +1,8 @@
 # Smart Store Optimizer
 
-A university demonstration of inventory management with a **real Next.js dashboard, FastAPI Python API, and persistent SQLite database**. The current low-stock rule and sales simulator are deterministic. AI pricing, Java concurrency, packing optimization, and Digital Twin are future work.
+A university inventory demo with a **Next.js dashboard and FastAPI Python API**. The Vercel deployment persists its SQLite inventory in a private Vercel Blob snapshot; local development keeps SQLite on disk. The low-stock rule and sales simulator are deterministic. AI pricing, Java concurrency, packing optimization, and Digital Twin are future work.
+
+[Public shared demo](https://smart-store-optimizer.vercel.app) · [GitHub repository](https://github.com/bhorharshal007-star/smart-store-optimizer). Any visitor can change the shared demo inventory.
 
 ## What you can do
 
@@ -15,7 +17,7 @@ See [the UI upgrade report](docs/UI_Upgrade_Report.md) for browser checks and sc
 
 ## Quick start
 
-Requirements: Python 3.11+ and Node.js 22+ with npm. Internet access is required for the first dependency installation. Run commands from the extracted `smart-store-optimizer` folder. Keep both terminals open during the demo.
+Requirements: Python 3.12 and Node.js 24 with npm. Internet access is required for the first dependency installation. Run commands from the extracted `smart-store-optimizer` folder. Keep both terminals open during the demo.
 
 **Terminal 1 — backend (Windows PowerShell)**
 
@@ -96,7 +98,7 @@ npm test
 npm run build
 ```
 
-The upgrade verification includes **18 frontend tests**, **47 backend tests**, a successful production build, and actual browser-to-API actions against a separate disposable database. See [UI_Upgrade_Report.md](docs/UI_Upgrade_Report.md) for the scenarios and boundaries of this verification. Automated tests create temporary databases and do not operate on your saved inventory.
+The UI upgrade verification dated 12 October 2026 included **18 frontend tests**, **47 backend tests**, a successful production build, and actual browser-to-API actions against a separate disposable database. Those historical totals predate the deployment and Blob snapshot tests; current results are reported separately. See [UI_Upgrade_Report.md](docs/UI_Upgrade_Report.md) for the scenarios and boundaries of this verification. Automated tests create temporary databases and do not operate on your saved inventory.
 
 ## Project structure
 
@@ -108,12 +110,16 @@ The upgrade verification includes **18 frontend tests**, **47 backend tests**, a
 
 ## Running and hosting
 
-This is a jury MVP with no application authentication or user roles. A Vercel Services configuration for the Next.js frontend and FastAPI backend is included; deploying it requires managed PostgreSQL. The requested Production deployment is a public shared demo where any visitor can change inventory; Preview deployments remain protected. Authentication and authorization are future work. See [DEPLOYMENT.md](DEPLOYMENT.md) for environment setup, inventory migration, routing, and hosted verification. Local SQLite remains available for the local demo. No hosted URL is claimed unless separately verified.
+The public Vercel demo uses `INVENTORY_STORAGE=vercel_blob`, a private Vercel Blob store, and the existing FastAPI API. No Neon account or PostgreSQL setup is required. Its initial snapshot preserves the original SQLite inventory, activity history, settings, and IDs. Any visitor can add, edit, restock, and delete shared inventory; authentication and authorization are future work. Preview deployments are not configured yet.
 
-The database seeds the five examples once. Deleting all products does not silently recreate them on restart. The original running store was checked after the upgrade: its five products, 63 units and ₹58,337 value were preserved. The UI shows the most recent 100 activity entries; it is not a full-history reporting or pagination interface. Browser reload persistence was checked during this upgrade; backend restart persistence is covered by automated tests.
+Blob mode downloads a full snapshot for each inventory request and saves changes with a conditional version check before acknowledging success. It is intended for a small demo, with a 16 MiB snapshot limit and bounded retries for concurrent changes. See [DEPLOYMENT.md](DEPLOYMENT.md) for environment variables, persistence behavior, limits, and optional PostgreSQL support. Local SQLite development remains available.
+
+The local database seeds the five examples once; the hosted app uses the preserved snapshot. Deleting all products does not silently recreate them on restart. The original running store was checked after the upgrade: its five products, 63 units and ₹58,337 value were preserved. The UI shows the most recent 100 activity entries; it is not a full-history reporting or pagination interface. Browser reload persistence was checked during this upgrade; backend restart persistence is covered by automated tests.
 
 ## Academic context
 
 MIT ADT University — School of Computing, SY, Group 1905. Team: Harshal Bhor, Shrushti Zurunge, Pranjali Priya, Tushar Darade. Faculty guide: Dr. Abhishek Dhore. See `docs/PROJECT_CONTEXT.md` for the original proposal and the boundary between implemented and future features.
+
+
 
 
